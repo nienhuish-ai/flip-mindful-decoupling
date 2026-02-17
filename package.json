@@ -1,0 +1,29 @@
+
+{
+  "name": "flip-mindful-phone-decoupling",
+  "version": "1.0.0",
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "framer-motion": "^12.34.0",
+    "lucide-react": "^0.475.0",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.0.1",
+    "@clerk/clerk-react": "^5.22.0",
+    "convex": "^1.19.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/device": "^7.0.0",
+    "@capacitor/haptics": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "static": "next build",
+    "ios:sync": "npm run static && npx cap sync ios",
+    "ios:open": "npx cap open ios"
+  }
+}

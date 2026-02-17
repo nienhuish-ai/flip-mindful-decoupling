@@ -1,0 +1,8 @@
+{
+  "name": "Flip - Mindful Decoupling",
+  "description": "A mindful phone-decoupling app that detects when your phone is placed face-down to trigger a focus session.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
