@@ -11,20 +11,24 @@ import {
   XCircle,
   Clock,
   Smartphone,
-  ChevronRight
+  ChevronRight,
+  Shield
 } from 'lucide-react';
 import { Haptics, NotificationType } from '@capacitor/haptics';
 import { useDeviceOrientation } from './hooks/useDeviceOrientation';
 import { useWakeLock } from './hooks/useWakeLock';
+import { useDeepLink } from './hooks/useDeepLink';
 import { Sandglass } from './components/flip/Sandglass';
 import { IntentionFlow } from './components/flip/IntentionFlow';
 import { OnboardingFlow } from './components/flip/OnboardingFlow';
+import { ShortcutsSetup } from './components/flip/ShortcutsSetup';
 import { ActiveTimerOverlay } from './components/flip/ActiveTimerOverlay';
 import { ExpiredOverlay } from './components/flip/ExpiredOverlay';
 import { SessionStatus, Session } from './types';
 import { endSession } from './convex/sessions';
 import { calculateWaitTime } from './utils/calculateWaitTime';
 import { isOnboardingComplete } from './utils/onboarding';
+import { getTrackedApps } from './utils/trackedApps';
 
 const triggerSuccessVibration = async () => {
   try { await Haptics.notification({ type: NotificationType.Success }); } catch (e) {}
@@ -46,12 +50,15 @@ const StatCard = ({ icon: Icon, label, value }: { icon: any, label: string, valu
 
 const App: React.FC = () => {
   const { isFaceDown, permissionStatus, requestPermission } = useDeviceOrientation();
+  const { triggerApp, clearTrigger } = useDeepLink();
   const [status, setStatus] = useState<SessionStatus>(SessionStatus.IDLE);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [intendedMinutes, setIntendedMinutes] = useState<number>(0);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [showIntentionFlow, setShowIntentionFlow] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showShortcutsSetup, setShowShortcutsSetup] = useState(false);
+  const [currentTriggerApp, setCurrentTriggerApp] = useState<string | null>(null);
   const [peaceScore, setPeaceScore] = useState(0);
   const [waitTimeConfig, setWaitTimeConfig] = useState(() => calculateWaitTime());
 
@@ -75,6 +82,16 @@ const App: React.FC = () => {
       setShowOnboarding(true);
     }
   }, []);
+
+  // Handle deep link triggers — when opened from iOS Shortcut
+  useEffect(() => {
+    if (triggerApp && !showOnboarding && status === SessionStatus.IDLE) {
+      setCurrentTriggerApp(triggerApp);
+      setWaitTimeConfig(calculateWaitTime());
+      setShowIntentionFlow(true);
+      clearTrigger();
+    }
+  }, [triggerApp, showOnboarding, status]);
 
   // Sync peace score on change
   useEffect(() => {
@@ -114,6 +131,7 @@ const App: React.FC = () => {
     setIntendedMinutes(duration);
     setStatus(SessionStatus.ACTIVE);
     setShowIntentionFlow(false);
+    setCurrentTriggerApp(null);
     triggerSuccessVibration();
   };
 
@@ -124,6 +142,7 @@ const App: React.FC = () => {
     setPeaceScore(newScore);
 
     setShowIntentionFlow(false);
+    setCurrentTriggerApp(null);
     triggerSuccessVibration();
   };
 
@@ -161,6 +180,9 @@ const App: React.FC = () => {
     triggerSuccessVibration();
   };
 
+  const trackedApps = getTrackedApps();
+  const hasTrackedApps = trackedApps.length > 0;
+
   return (
     <div className="min-h-screen bg-[#0c0a09] text-zinc-100 flex flex-col p-6 max-w-md mx-auto relative overflow-hidden transition-colors duration-700">
 
@@ -168,6 +190,13 @@ const App: React.FC = () => {
       <AnimatePresence>
         {showOnboarding && (
           <OnboardingFlow onComplete={handleOnboardingComplete} />
+        )}
+      </AnimatePresence>
+
+      {/* Shortcuts Setup */}
+      <AnimatePresence>
+        {showShortcutsSetup && (
+          <ShortcutsSetup onClose={() => setShowShortcutsSetup(false)} />
         )}
       </AnimatePresence>
 
@@ -193,7 +222,7 @@ const App: React.FC = () => {
 
       {/* App Header */}
       <AnimatePresence>
-        {(status === SessionStatus.IDLE || status === SessionStatus.ACTIVE) && !showIntentionFlow && !showOnboarding && (
+        {(status === SessionStatus.IDLE || status === SessionStatus.ACTIVE) && !showIntentionFlow && !showOnboarding && !showShortcutsSetup && (
           <motion.header
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
@@ -207,7 +236,10 @@ const App: React.FC = () => {
               </div>
               <h1 className="text-xl font-serif font-bold tracking-tight text-white/90">Flip</h1>
             </div>
-            <button className="p-2 rounded-full hover:bg-zinc-800/40 transition-colors duration-300">
+            <button
+              onClick={() => setShowShortcutsSetup(true)}
+              className="p-2 rounded-full hover:bg-zinc-800/40 transition-colors duration-300"
+            >
               <Settings className="w-5 h-5 text-zinc-600" />
             </button>
           </motion.header>
@@ -219,7 +251,7 @@ const App: React.FC = () => {
         <AnimatePresence mode="wait">
 
           {/* Landing State */}
-          {status === SessionStatus.IDLE && !showIntentionFlow && !showOnboarding && (
+          {status === SessionStatus.IDLE && !showIntentionFlow && !showOnboarding && !showShortcutsSetup && (
             <motion.div
               key="idle"
               initial={{ opacity: 0, y: 16 }}
@@ -233,7 +265,7 @@ const App: React.FC = () => {
                 <p className="text-zinc-500 text-[15px]">Draai je telefoon om voor een focus-cyclus.</p>
               </div>
 
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center gap-4">
                 <button
                   onClick={() => {
                     setWaitTimeConfig(calculateWaitTime());
@@ -248,6 +280,18 @@ const App: React.FC = () => {
                   className="w-full max-w-[260px] bg-[#EAB308] text-black font-semibold py-4 rounded-full text-[16px] hover:bg-[#d9a406] transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 gold-glow"
                 >
                   Start Focus <ChevronRight className="w-4 h-4" />
+                </button>
+
+                {/* App protection button */}
+                <button
+                  onClick={() => setShowShortcutsSetup(true)}
+                  className="flex items-center gap-2 text-zinc-600 text-[13px] hover:text-zinc-400 transition-colors duration-300"
+                >
+                  <Shield className="w-3.5 h-3.5" />
+                  {hasTrackedApps
+                    ? `${trackedApps.length} apps beschermd`
+                    : 'Stel app-bescherming in'
+                  }
                 </button>
               </div>
 
@@ -399,6 +443,7 @@ const App: React.FC = () => {
                 onSessionStart={handleSessionStart}
                 onProductiveChoice={handleProductiveChoice}
                 suggestedDurations={waitTimeConfig.suggestedDurations}
+                triggerApp={currentTriggerApp}
               />
             </motion.div>
           )}
@@ -407,7 +452,7 @@ const App: React.FC = () => {
 
       {/* Bottom Nav */}
       <AnimatePresence>
-        {(status === SessionStatus.IDLE || status === SessionStatus.ACTIVE) && !showIntentionFlow && !showOnboarding && (
+        {(status === SessionStatus.IDLE || status === SessionStatus.ACTIVE) && !showIntentionFlow && !showOnboarding && !showShortcutsSetup && (
           <motion.nav
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
@@ -423,9 +468,12 @@ const App: React.FC = () => {
                 <Clock className="w-5 h-5" />
                 <span className="text-[10px] font-medium">FOCUS</span>
               </button>
-              <button className="flex flex-col items-center gap-1.5 text-zinc-700 hover:text-zinc-500 transition-colors duration-300">
-                <History className="w-5 h-5" />
-                <span className="text-[10px] font-medium">HISTORIE</span>
+              <button
+                onClick={() => setShowShortcutsSetup(true)}
+                className="flex flex-col items-center gap-1.5 text-zinc-700 hover:text-zinc-500 transition-colors duration-300"
+              >
+                <Shield className="w-5 h-5" />
+                <span className="text-[10px] font-medium">APPS</span>
               </button>
               <button className="flex flex-col items-center gap-1.5 text-zinc-700 hover:text-zinc-500 transition-colors duration-300">
                 <Award className="w-5 h-5" />

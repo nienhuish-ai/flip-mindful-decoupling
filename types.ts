@@ -58,3 +58,11 @@ export interface OrientationState {
   gamma: number | null;
   permissionStatus: 'granted' | 'denied' | 'prompt' | 'unsupported';
 }
+
+export interface TrackedApp {
+  id: string;
+  name: string;
+  urlScheme: string;
+  icon: string;
+  setupComplete: boolean;
+}

@@ -7,12 +7,14 @@ import { createSession } from '../../convex/sessions';
 import { getRandomAlternatives } from '../../utils/alternatives';
 import { getSelectedAlternativeIds } from '../../utils/onboarding';
 import { NudgeCard } from './NudgeCard';
+import { getAppByTriggerName } from '../../utils/trackedApps';
 
 interface IntentionFlowProps {
   onSessionStart: (sessionId: string, durationMinutes: number) => void;
   onProductiveChoice: (alternativeId: string) => void;
   anonymousId: string;
   suggestedDurations?: number[];
+  triggerApp?: string | null;
 }
 
 type FlowStep = 'goal' | 'timer' | 'nudge' | 'short-timer' | 'confirmation';
@@ -50,7 +52,9 @@ export const IntentionFlow: React.FC<IntentionFlowProps> = ({
   onProductiveChoice,
   anonymousId,
   suggestedDurations = [5, 10, 20],
+  triggerApp,
 }) => {
+  const matchedApp = triggerApp ? getAppByTriggerName(triggerApp) : null;
   const [step, setStep] = useState<FlowStep>('goal');
   const [selectedGoal, setSelectedGoal] = useState<IntentionGoal | null>(null);
   const [loading, setLoading] = useState(false);
@@ -132,8 +136,23 @@ export const IntentionFlow: React.FC<IntentionFlowProps> = ({
             className="text-center space-y-10 w-full"
           >
             <div className="space-y-3">
-              <h2 className="text-3xl font-serif font-bold text-white">Wat is je doel?</h2>
-              <p className="text-zinc-500 text-[15px]">Wees eerlijk tegen jezelf</p>
+              {matchedApp && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="inline-flex items-center gap-2 bg-zinc-900/50 border border-zinc-800/50 rounded-full px-4 py-1.5 mb-2"
+                >
+                  <span className="text-base">{matchedApp.icon}</span>
+                  <span className="text-[12px] text-zinc-400">{matchedApp.name}</span>
+                </motion.div>
+              )}
+              <h2 className="text-3xl font-serif font-bold text-white">
+                {matchedApp ? `Je opent ${matchedApp.name}` : 'Wat is je doel?'}
+              </h2>
+              <p className="text-zinc-500 text-[15px]">
+                {matchedApp ? 'Wat wil je daar doen?' : 'Wees eerlijk tegen jezelf'}
+              </p>
             </div>
 
             <div className="space-y-3 w-full">
